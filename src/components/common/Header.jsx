@@ -1,10 +1,9 @@
 import React from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 
 const Header = () => {
   const { user, logout, isAuthenticated } = useAuth();
-  const location = useLocation();
   const navigate = useNavigate();
 
   const handleLogout = () => {
@@ -28,19 +27,19 @@ const Header = () => {
 
           {/* Navigation */}
           <nav className="hidden md:flex items-center space-x-8">
-            {/* Hide Courses and Dashboard links on admin pages (both admin roles) */}
-            {!location.pathname.startsWith('/admin') && (
-              <>
-                <Link to="/courses" className="text-gray-700 hover:text-blue-600 font-medium">
-                  Courses
-                </Link>
-                {isAuthenticated && (
-                  <Link to="/dashboard" className="text-gray-700 hover:text-blue-600 font-medium">
-                    Dashboard
-                  </Link>
-                )}
-              </>
+            {/* Show Courses for guests and students only; Dashboard only for students */}
+            {(!isAuthenticated || user?.role === 'user') && (
+              <Link to="/courses" className="text-gray-700 hover:text-blue-600 font-medium">
+                Courses
+              </Link>
             )}
+            {isAuthenticated && user?.role === 'user' && (
+              <Link to="/dashboard" className="text-gray-700 hover:text-blue-600 font-medium">
+                Dashboard
+              </Link>
+            )}
+
+            {/* Admin link for admin roles */}
             {isAuthenticated && ['course_admin', 'website_admin'].includes(user?.role) && (
               <Link to="/admin" className="text-gray-700 hover:text-blue-600 font-medium">
                 Admin

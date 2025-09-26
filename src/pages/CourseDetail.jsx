@@ -27,6 +27,7 @@ const CourseDetail = () => {
   const [loadingLesson, setLoadingLesson] = useState(false);
   const [showLessonForm, setShowLessonForm] = useState(false);
   const [creatingLesson, setCreatingLesson] = useState(false);
+  const [expandedModules, setExpandedModules] = useState(new Set()); // Track expanded modules
   const [lessonForm, setLessonForm] = useState({
     title: '',
     description: '',
@@ -39,6 +40,19 @@ const CourseDetail = () => {
   });
   const [isEnrolled, setIsEnrolled] = useState(false);
   const [enrolling, setEnrolling] = useState(false);
+
+  // Toggle module expansion
+  const toggleModule = (moduleId) => {
+    setExpandedModules(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(moduleId)) {
+        newSet.delete(moduleId);
+      } else {
+        newSet.add(moduleId);
+      }
+      return newSet;
+    });
+  };
 
   useEffect(() => {
     if (id) {
@@ -77,6 +91,16 @@ const CourseDetail = () => {
     };
     init();
   }, [currentCourse, currentEnrollment]);
+
+  // Auto-expand first module when modules load
+  useEffect(() => {
+    if (modules && modules.length > 0 && expandedModules.size === 0) {
+      const firstModule = modules.sort((a,b) => a.order - b.order)[0];
+      if (firstModule) {
+        setExpandedModules(new Set([firstModule._id]));
+      }
+    }
+  }, [modules]);
 
   const handleEnroll = async () => {
     if (!isAuthenticated) {
@@ -232,80 +256,67 @@ const CourseDetail = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      <div className="max-w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-          {/* Course Sidebar */}
+          {/* Course Sidebar - Now smaller */}
           <div className="lg:col-span-1">
-            <div className="bg-white rounded-lg shadow-sm border sticky top-8">
-              {/* Course Info */}
-              <div className="p-6 border-b">
-                <img
-                  src={currentCourse.thumbnail || 'https://images.unsplash.com/photo-1516321318423-f06f85e504b3?w=500'}
-                  alt={currentCourse.title}
-                  className="w-full h-32 object-cover rounded-lg mb-4"
-                />
-                <h1 className="text-xl font-bold text-gray-900 mb-2">{currentCourse.title}</h1>
-                <p className="text-sm text-gray-600 mb-4">{currentCourse.shortDescription}</p>
-                
-                {/* Course Stats */}
-                <div className="space-y-2 text-sm text-gray-600 mb-4">
-                  <div className="flex items-center space-x-2">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span>{formatDuration(currentCourse.duration)}</span>
+            <div className="bg-white rounded-xl shadow-lg border sticky top-8 overflow-hidden">
+              {/* Progress Bar (if enrolled) */}
+              {isEnrolled && (
+                <div className="p-6 border-b bg-gradient-to-r from-blue-50 to-indigo-50">
+                  <div className="flex justify-between items-center text-sm text-gray-700 mb-3">
+                    <span className="font-semibold">Your Progress</span>
+                    <span className="font-bold text-blue-600 bg-white px-3 py-1 rounded-full shadow-sm">{getProgressPercentage()}%</span>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                    </svg>
-                    <span>{currentCourse.totalLessons} lessons</span>
+                  <div className="w-full bg-gray-200 rounded-full h-3 shadow-inner">
+                    <div 
+                      className="bg-gradient-to-r from-blue-500 to-blue-600 h-3 rounded-full transition-all duration-500 shadow-sm"
+                      style={{ width: `${getProgressPercentage()}%` }}
+                    ></div>
                   </div>
-                  <div className="flex items-center space-x-2">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    <span>{currentCourse.totalEnrollments} students</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <svg className="w-4 h-4 text-yellow-400 fill-current" viewBox="0 0 20 20">
-                      <path d="M10 15l-5.878 3.09 1.123-6.545L.489 6.91l6.572-.955L10 0l2.939 5.955 6.572.955-4.756 4.635 1.123 6.545z"/>
-                    </svg>
-                    <span>{currentCourse.rating ? currentCourse.rating.toFixed(1) : 'New'}</span>
+                  <div className="mt-3 text-xs text-gray-600">
+                    {currentEnrollment?.progress?.completedLessons?.length || 0} of {currentCourse.totalLessons} lessons completed
                   </div>
                 </div>
+              )}
 
-                {/* Progress Bar (if enrolled) */}
-                {isEnrolled && (
-                  <div className="mb-4">
-                    <div className="flex justify-between text-sm text-gray-600 mb-1">
-                      <span>Progress</span>
-                      <span>{getProgressPercentage()}%</span>
-                    </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div 
-                        className="bg-blue-600 h-2 rounded-full transition-all duration-300"
-                        style={{ width: `${getProgressPercentage()}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                )}
-
-                {/* Enroll Button */}
-                {!isEnrolled && (
+              {/* Enroll Button */}
+              {!isEnrolled && (
+                <div className="p-6 border-b bg-gradient-to-r from-green-50 to-emerald-50">
                   <button
                     onClick={handleEnroll}
                     disabled={enrolling}
-                    className="w-full bg-blue-600 text-white py-3 px-4 rounded-lg hover:bg-blue-700 disabled:opacity-50 font-semibold"
+                    className="w-full bg-gradient-to-r from-green-600 to-green-700 text-white py-4 px-4 rounded-xl hover:from-green-700 hover:to-green-800 disabled:opacity-50 font-bold transition-all duration-200 shadow-lg hover:shadow-xl transform hover:scale-[1.02]"
                   >
-                    {enrolling ? 'Enrolling...' : `Enroll Now - ${currentCourse.price === 0 ? 'Free' : `$${currentCourse.price}`}`}
+                    {enrolling ? (
+                      <div className="flex items-center justify-center space-x-2">
+                        <svg className="animate-spin w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span>Enrolling...</span>
+                      </div>
+                    ) : (
+                      <span>Enroll Now - {currentCourse.price === 0 ? 'Free' : `$${currentCourse.price}`}</span>
+                    )}
                   </button>
-                )}
-              </div>
+                </div>
+              )}
 
                 {/* Modules & Lessons List */}
-              <div className="p-6">
-                <h3 className="text-lg font-semibold mb-4">Course Content</h3>
+                <div className="p-8">
+                <div className="flex items-center justify-between mb-8">
+                  <h3 className="text-2xl font-bold text-gray-900 flex items-center space-x-3">
+                    <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-r from-blue-500 to-indigo-600 rounded-xl text-white shadow-lg">
+                      <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.746 0 3.332.477 4.5 1.253v13C19.832 18.477 18.246 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                      </svg>
+                    </div>
+                    <span>Course Content</span>
+                  </h3>
+                  <div className="text-sm text-gray-500 bg-gray-100 px-4 py-2 rounded-lg">
+                    {currentCourse.totalLessons} lessons • {formatDuration(currentCourse.duration)}
+                  </div>
+                </div>
                 {user && ['course_admin','website_admin'].includes(user.role) && (
                   <div className="mb-4">
                     <button
@@ -403,84 +414,311 @@ const CourseDetail = () => {
                     )}
                   </div>
                 )}
-                <div className="space-y-4 max-h-96 overflow-y-auto pr-1">
+                <div className="space-y-4 max-h-[70vh] overflow-y-auto pr-2 custom-scrollbar">
                   {/* Modules first */}
-                  {modules && modules.length > 0 && modules.sort((a,b)=>a.order-b.order).map(mod => (
-                    <div key={mod._id} className="border rounded-lg">
-                      <div className="px-3 py-2 bg-gray-100 border-b flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <span className="text-xs text-gray-500">Module {mod.order}</span>
-                          <h4 className="text-sm font-semibold text-gray-800">{mod.title}</h4>
-                          <span className="text-xs text-gray-400">{mod.totalLessons} lessons</span>
+                  {modules && modules.length > 0 && modules.sort((a,b)=>a.order-b.order).map(mod => {
+                    const isExpanded = expandedModules.has(mod._id);
+                    return (
+                    <div key={mod._id} className="bg-gradient-to-r from-gray-50 to-slate-50 border border-gray-200 rounded-2xl overflow-hidden shadow-sm hover:shadow-md transition-shadow duration-200">
+                      <button
+                        onClick={() => toggleModule(mod._id)}
+                        className="w-full px-6 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-200 hover:from-blue-100 hover:to-indigo-100 transition-colors duration-200"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-4">
+                            <div className="flex items-center justify-center w-10 h-10 bg-gradient-to-r from-blue-500 to-blue-600 rounded-xl shadow-lg">
+                              <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+                              </svg>
+                            </div>
+                            <div className="text-left">
+                              <h4 className="text-lg font-bold text-gray-900">Module {mod.order}: {mod.title}</h4>
+                              <p className="text-sm text-gray-600 mt-1 flex items-center space-x-2">
+                                <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                  <path fillRule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clipRule="evenodd" />
+                                </svg>
+                                <span>{mod.totalLessons} lessons</span>
+                              </p>
+                            </div>
+                          </div>
+                          <div className="flex items-center space-x-2">
+      
+                            <svg 
+                              className={`w-5 h-5 text-gray-600 transform transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`} 
+                              fill="none" 
+                              stroke="currentColor" 
+                              viewBox="0 0 24 24"
+                            >
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </div>
                         </div>
-                      </div>
-                      <div className="p-2 space-y-2">
-                        {mod.lessons && mod.lessons.length > 0 ? mod.lessons.sort((a,b)=>a.order-b.order).map(lesson => (
-                          <button
-                            key={lesson._id}
-                            onClick={() => handleLessonSelect(lesson)}
-                            className={`w-full text-left p-3 rounded-lg border transition-colors ${selectedLesson?._id === lesson._id ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50 border-gray-200'}`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <div className="flex-1">
-                                <div className="flex items-center space-x-2">
-                                  <span className="text-sm text-gray-500">{lesson.order}.</span>
-                                  <span className="text-sm font-medium text-gray-900">{lesson.title}</span>
-                                  {isLessonCompleted(lesson._id) && (
-                                    <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                      </button>
+                      
+                      {/* Collapsible content */}
+                      <div className={`overflow-hidden transition-all duration-300 ${isExpanded ? 'max-h-[2000px] opacity-100' : 'max-h-0 opacity-0'}`}>
+                        <div className="p-4 space-y-3">
+                          {mod.lessons && mod.lessons.length > 0 ? mod.lessons.sort((a,b)=>a.order-b.order).map(lesson => {
+                          // Determine lesson type and styling
+                          const lessonType = lesson.content?.type || 'text';
+                          const isSelected = selectedLesson?._id === lesson._id;
+                          const isCompleted = isLessonCompleted(lesson._id);
+                          
+                          const getTypeConfig = (type) => {
+                            switch(type) {
+                              case 'video':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
+                                      <path fillRule="evenodd" d="M9 9l3-2v6l-3-2V9z" clipRule="evenodd" />
                                     </svg>
-                                  )}
-                                </div>
-                                <div className="flex items-center space-x-2 mt-1">
-                                  <span className="text-xs text-gray-500">{lesson.duration || 0} min</span>
-                                  {lesson.isPreview && (
-                                    <span className="text-xs text-blue-600 font-medium">Free</span>
-                                  )}
+                                  ), 
+                                  color: 'text-blue-600', 
+                                  bg: 'bg-blue-50',
+                                  label: 'Video'
+                                };
+                              case 'youtube':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M2 10a8 8 0 1116 0 8 8 0 01-16 0zm6.5-2.5a1 1 0 011.555-.832l3 2a1 1 0 010 1.664l-3 2A1 1 0 018.5 11.5v-4z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-red-600', 
+                                  bg: 'bg-red-50',
+                                  label: 'YouTube'
+                                };
+                              case 'quiz':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-amber-600', 
+                                  bg: 'bg-amber-50',
+                                  label: 'Quiz'
+                                };
+                              case 'assessment':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V4a2 2 0 00-2-2H6zm1 2a1 1 0 000 2h6a1 1 0 100-2H7zM6 7a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-purple-600', 
+                                  bg: 'bg-purple-50',
+                                  label: 'Assessment'
+                                };
+                              default:
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-gray-600', 
+                                  bg: 'bg-gray-50',
+                                  label: 'Text'
+                                };
+                            }
+                          };
+                          
+                          const typeConfig = getTypeConfig(lessonType);
+                          
+                          return (
+                            <button
+                              key={lesson._id}
+                              onClick={() => handleLessonSelect(lesson)}
+                              className={`w-full text-left p-3 rounded-lg border transition-all duration-200 group ${
+                                isSelected 
+                                  ? 'bg-blue-50 border-blue-200 shadow-md transform scale-[1.02]' 
+                                  : 'hover:bg-gray-50 border-gray-200 hover:border-gray-300 hover:shadow-sm'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center space-x-3 mb-2">
+                                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded-full min-w-0 shrink-0">
+                                      {lesson.order}
+                                    </span>
+                                    <div className={`flex items-center justify-center w-6 h-6 rounded ${typeConfig.bg} shrink-0`}>
+                                      <div className={typeConfig.color}>
+                                        {typeConfig.icon}
+                                      </div>
+                                    </div>
+                                    <span className="text-sm font-semibold text-gray-900 truncate">
+                                      {lesson.title}
+                                    </span>
+                                    {isCompleted && (
+                                      <svg className="w-4 h-4 text-green-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                      </svg>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center space-x-3 text-xs text-gray-500">
+                                    <div className="flex items-center space-x-1">
+                                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                                      </svg>
+                                      <span>{lesson.duration || 0} min</span>
+                                    </div>
+                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${typeConfig.bg} ${typeConfig.color}`}>
+                                      {typeConfig.label}
+                                    </span>
+                                    {lesson.isPreview && (
+                                      <span className="text-blue-600 font-medium bg-blue-100 px-2 py-1 rounded-full">
+                                        Free
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </button>
-                        )) : (
-                          <p className="text-xs text-gray-500 px-1 py-2">No lessons in this module yet.</p>
+                            </button>
+                          );
+                        }) : (
+                          <p className="text-sm text-gray-500 px-3 py-8 text-center italic">No lessons in this module yet.</p>
                         )}
                       </div>
                     </div>
-                  ))}
+                  </div>
+                  );
+                  })}
                   {/* Ungrouped lessons (those not in a module) */}
                   {currentCourse.lessons && currentCourse.lessons.filter(l => !modules || !modules.some(m => m.lessons?.some(ml => ml._id === l._id))).length > 0 && (
-                    <div className="border rounded-lg">
-                      <div className="px-3 py-2 bg-gray-100 border-b">
-                        <h4 className="text-sm font-semibold text-gray-800">Ungrouped Lessons</h4>
+                    <div className="bg-gray-50 border border-gray-200 rounded-xl overflow-hidden">
+                      <div className="px-4 py-3 bg-gradient-to-r from-gray-50 to-slate-50 border-b border-gray-200">
+                        <div className="flex items-center space-x-3">
+                          <div className="flex items-center justify-center w-8 h-8 bg-gray-100 rounded-lg">
+                            <svg className="w-4 h-4 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                          </div>
+                          <h4 className="text-sm font-bold text-gray-900">Individual Lessons</h4>
+                        </div>
                       </div>
-                      <div className="p-2 space-y-2">
-                        {currentCourse.lessons.filter(l => !modules || !modules.some(m => m.lessons?.some(ml => ml._id === l._id))).map(lesson => (
-                          <button
-                            key={lesson._id}
-                            onClick={() => handleLessonSelect(lesson)}
-                            className={`w-full text-left p-3 rounded-lg border transition-colors ${selectedLesson?._id === lesson._id ? 'bg-blue-50 border-blue-200' : 'hover:bg-gray-50 border-gray-200'}`}
-                          >
-                            <div className="flex items-center justify-between">
-                              <div className="flex-1">
-                                <div className="flex items-center space-x-2">
-                                  <span className="text-sm text-gray-500">{lesson.order}.</span>
-                                  <span className="text-sm font-medium text-gray-900">{lesson.title}</span>
-                                  {isLessonCompleted(lesson._id) && (
-                                    <svg className="w-4 h-4 text-green-500" fill="currentColor" viewBox="0 0 20 20">
-                                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                      <div className="p-3 space-y-2">
+                        {currentCourse.lessons.filter(l => !modules || !modules.some(m => m.lessons?.some(ml => ml._id === l._id))).map(lesson => {
+                          // Same lesson type logic as above
+                          const lessonType = lesson.content?.type || 'text';
+                          const isSelected = selectedLesson?._id === lesson._id;
+                          const isCompleted = isLessonCompleted(lesson._id);
+                          
+                          const getTypeConfig = (type) => {
+                            switch(type) {
+                              case 'video':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M4 3a2 2 0 00-2 2v10a2 2 0 002 2h12a2 2 0 002-2V5a2 2 0 00-2-2H4zm12 12H4l4-8 3 6 2-4 3 6z" clipRule="evenodd" />
+                                      <path fillRule="evenodd" d="M9 9l3-2v6l-3-2V9z" clipRule="evenodd" />
                                     </svg>
-                                  )}
-                                </div>
-                                <div className="flex items-center space-x-2 mt-1">
-                                  <span className="text-xs text-gray-500">{lesson.duration || 0} min</span>
-                                  {lesson.isPreview && (
-                                    <span className="text-xs text-blue-600 font-medium">Free</span>
-                                  )}
+                                  ), 
+                                  color: 'text-blue-600', 
+                                  bg: 'bg-blue-50',
+                                  label: 'Video'
+                                };
+                              case 'youtube':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M2 10a8 8 0 1116 0 8 8 0 01-16 0zm6.5-2.5a1 1 0 011.555-.832l3 2a1 1 0 010 1.664l-3 2A1 1 0 018.5 11.5v-4z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-red-600', 
+                                  bg: 'bg-red-50',
+                                  label: 'YouTube'
+                                };
+                              case 'quiz':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-8-3a1 1 0 00-.867.5 1 1 0 11-1.731-1A3 3 0 0113 8a3.001 3.001 0 01-2 2.83V11a1 1 0 11-2 0v-1a1 1 0 011-1 1 1 0 100-2zm0 8a1 1 0 100-2 1 1 0 000 2z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-amber-600', 
+                                  bg: 'bg-amber-50',
+                                  label: 'Quiz'
+                                };
+                              case 'assessment':
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M6 2a2 2 0 00-2 2v12a2 2 0 002 2h8a2 2 0 002-2V4a2 2 0 00-2-2H6zm1 2a1 1 0 000 2h6a1 1 0 100-2H7zM6 7a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-purple-600', 
+                                  bg: 'bg-purple-50',
+                                  label: 'Assessment'
+                                };
+                              default:
+                                return { 
+                                  icon: (
+                                    <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+                                      <path fillRule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clipRule="evenodd" />
+                                    </svg>
+                                  ), 
+                                  color: 'text-gray-600', 
+                                  bg: 'bg-gray-50',
+                                  label: 'Text'
+                                };
+                            }
+                          };
+                          
+                          const typeConfig = getTypeConfig(lessonType);
+                          
+                          return (
+                            <button
+                              key={lesson._id}
+                              onClick={() => handleLessonSelect(lesson)}
+                              className={`w-full text-left p-3 rounded-lg border transition-all duration-200 group ${
+                                isSelected 
+                                  ? 'bg-blue-50 border-blue-200 shadow-md transform scale-[1.02]' 
+                                  : 'hover:bg-gray-50 border-gray-200 hover:border-gray-300 hover:shadow-sm'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center space-x-3 mb-2">
+                                    <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded-full min-w-0 shrink-0">
+                                      {lesson.order}
+                                    </span>
+                                    <div className={`flex items-center justify-center w-6 h-6 rounded ${typeConfig.bg} shrink-0`}>
+                                      <div className={typeConfig.color}>
+                                        {typeConfig.icon}
+                                      </div>
+                                    </div>
+                                    <span className="text-sm font-semibold text-gray-900 truncate">
+                                      {lesson.title}
+                                    </span>
+                                    {isCompleted && (
+                                      <svg className="w-4 h-4 text-green-500 shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                                      </svg>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center space-x-3 text-xs text-gray-500">
+                                    <div className="flex items-center space-x-1">
+                                      <svg className="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+                                        <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clipRule="evenodd" />
+                                      </svg>
+                                      <span>{lesson.duration || 0} min</span>
+                                    </div>
+                                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${typeConfig.bg} ${typeConfig.color}`}>
+                                      {typeConfig.label}
+                                    </span>
+                                    {lesson.isPreview && (
+                                      <span className="text-blue-600 font-medium bg-blue-100 px-2 py-1 rounded-full">
+                                        Free
+                                      </span>
+                                    )}
+                                  </div>
                                 </div>
                               </div>
-                            </div>
-                          </button>
-                        ))}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -489,7 +727,7 @@ const CourseDetail = () => {
             </div>
           </div>
 
-          {/* Main Content */}
+          {/* Main Content - Now wider */}
           <div className="lg:col-span-3">
             {loadingLesson && (
               <div className="bg-white rounded-lg shadow-sm border p-8 text-center mb-4">

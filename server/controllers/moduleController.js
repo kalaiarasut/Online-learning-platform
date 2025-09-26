@@ -120,3 +120,78 @@ export const addLessonToModule = async (req, res, next) => {
     next(err);
   }
 };
+
+// Reorder modules for a course
+export const reorderModules = async (req, res, next) => {
+  try {
+    const { courseId } = req.params;
+    const { orderedIds } = req.body; // array of moduleIds in desired order
+
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'orderedIds array is required' });
+    }
+
+    const modules = await Module.find({ course: courseId }).select('_id');
+    const validIds = new Set(modules.map(m => String(m._id)));
+    // Validate all ids belong to this course
+    for (const id of orderedIds) {
+      if (!validIds.has(String(id))) {
+        return res.status(400).json({ success: false, message: 'Invalid module id in ordering list' });
+      }
+    }
+
+    // Apply ordering using bulkWrite
+    const ops = orderedIds.map((id, idx) => ({
+      updateOne: {
+        filter: { _id: id },
+        update: { $set: { order: idx + 1 } }
+      }
+    }));
+    await Module.bulkWrite(ops);
+
+    const updated = await Module.find({ course: courseId }).sort({ order: 1 });
+    res.status(200).json({ success: true, data: updated });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Reorder lessons within a module (changes only the module.lessons array order)
+export const reorderModuleLessons = async (req, res, next) => {
+  try {
+    const { moduleId } = req.params;
+    const { orderedIds } = req.body; // array of lessonIds in desired order
+
+    if (!Array.isArray(orderedIds) || orderedIds.length === 0) {
+      return res.status(400).json({ success: false, message: 'orderedIds array is required' });
+    }
+
+    const moduleDoc = await Module.findById(moduleId).select('lessons course');
+    if (!moduleDoc) return res.status(404).json({ success: false, message: 'Module not found' });
+
+    if (req.user && req.user.role === 'course_admin') {
+      const course = await Course.findById(moduleDoc.course).select('owner');
+      if (!course || !course.owner || String(course.owner) !== String(req.user._id)) {
+        return res.status(403).json({ success: false, message: 'Not authorized to modify this module' });
+      }
+    }
+
+    const validLessonIds = new Set(moduleDoc.lessons.map(id => String(id)));
+    for (const id of orderedIds) {
+      if (!validLessonIds.has(String(id))) {
+        return res.status(400).json({ success: false, message: 'Invalid lesson id in ordering list' });
+      }
+    }
+
+    // Set the lessons array to new order
+    moduleDoc.lessons = orderedIds;
+    await moduleDoc.save();
+
+    const populated = await Module.findById(moduleId)
+      .populate({ path: 'lessons', select: 'title order content.type duration' });
+
+    res.status(200).json({ success: true, data: populated });
+  } catch (err) {
+    next(err);
+  }
+};

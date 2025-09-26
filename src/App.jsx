@@ -1,6 +1,6 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './context/AuthContext';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider, useAuth } from './context/AuthContext';
 import { CourseProvider } from './context/CourseContext';
 
 // Components
@@ -21,6 +21,22 @@ import Signup from './pages/Signup';
 import './App.css';
 
 function App() {
+  // Simple role helpers used inside Route elements
+  const AdminRedirect = ({ children }) => {
+    const { isAuthenticated, user } = useAuth();
+    if (isAuthenticated && user?.role !== 'user') {
+      return <Navigate to="/admin" replace />;
+    }
+    return children;
+  };
+
+  const StudentOnly = ({ children }) => {
+    const { isAuthenticated, user } = useAuth();
+    if (!isAuthenticated) return <Navigate to="/login" replace />;
+    if (user?.role !== 'user') return <Navigate to="/admin" replace />;
+    return children;
+  };
+
   return (
     <AuthProvider>
       <CourseProvider>
@@ -31,9 +47,9 @@ function App() {
             <main className="flex-1">
               <Routes>
                 <Route path="/" element={<Home />} />
-                <Route path="/courses" element={<Courses />} />
-                <Route path="/courses/:id" element={<CourseDetail />} />
-                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/courses" element={<AdminRedirect><Courses /></AdminRedirect>} />
+                <Route path="/courses/:id" element={<AdminRedirect><CourseDetail /></AdminRedirect>} />
+                <Route path="/dashboard" element={<StudentOnly><Dashboard /></StudentOnly>} />
                 <Route path="/admin" element={<AdminDashboard />} />
                 <Route path="/admin/courses/:courseId/edit-content" element={<AdminCourseContentEditor />} />
                 <Route path="/login" element={<Login />} />

@@ -15,7 +15,7 @@ const lessonSchema = new mongoose.Schema({
   content: {
     type: {
       type: String,
-      enum: ['video', 'youtube', 'text', 'quiz', 'assignment'],
+      enum: ['video', 'youtube', 'text', 'quiz', 'assignment', 'assessment'],
       required: true
     },
     data: {

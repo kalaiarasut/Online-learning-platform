@@ -17,6 +17,14 @@ const moduleService = {
   deleteModule: async (moduleId) => {
     const res = await api.delete(`/modules/${moduleId}`);
     return res.data; // { success }
+  },
+  reorderModules: async (courseId, orderedIds) => {
+    const res = await api.put(`/modules/${courseId}/reorder`, { orderedIds });
+    return res.data;
+  },
+  reorderModuleLessons: async (moduleId, orderedIds) => {
+    const res = await api.put(`/modules/module/${moduleId}/reorder`, { orderedIds });
+    return res.data;
   }
 };
 

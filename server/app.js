@@ -13,6 +13,7 @@ import authRoutes from './routes/auth.js';
 import adminRoutes from './routes/admin.js';
 import moduleRoutes from './routes/modules.js';
 import providerRoutes from './routes/providers.js';
+import lessonRoutes from './routes/lessons.js';
 
 // Load environment variables
 dotenv.config();
@@ -44,6 +45,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/modules', moduleRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/providers', providerRoutes);
+app.use('/api/lessons', lessonRoutes);
 
 // Health check route
 app.get('/api/health', (req, res) => {

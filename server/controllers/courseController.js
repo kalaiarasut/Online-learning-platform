@@ -220,6 +220,11 @@ export const addLesson = async (req, res, next) => {
         size: req.file.size,
         mimetype: req.file.mimetype
       };
+    } else if (req.body.videoUrl) {
+      // Allow providing a direct video URL without upload
+      contentData = {
+        videoUrl: req.body.videoUrl
+      };
     } else if (req.body.youtubeUrl) {
       // Extract video ID from YouTube URL
       const youtubeRegex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
@@ -237,22 +242,55 @@ export const addLesson = async (req, res, next) => {
       };
     } else if (req.body.htmlContent) {
       contentData = { htmlContent: req.body.htmlContent };
+    } else if (req.body.questions && Array.isArray(req.body.questions)) {
+      // Quiz or Assessment questions
+      contentData = { questions: req.body.questions };
     } else {
-      return res.status(400).json({ success: false, message: 'Provide a video file, YouTube URL, or htmlContent' });
+      return res.status(400).json({ success: false, message: 'Provide a video file, YouTube URL, questions, or htmlContent' });
     }
 
-    const lesson = await Lesson.create({
-      title,
-      description,
-      content: {
-        type: req.file ? 'video' : req.body.youtubeUrl ? 'youtube' : 'text',
-        data: contentData
-      },
-      course: course._id,
-      order: order || course.lessons.length + 1,
-      duration: req.body.duration || 0,
-      isPreview: isPreview || false
-    });
+    // Determine next course-wide order to avoid unique index collisions
+    let nextOrder = order;
+    if (!nextOrder) {
+      const agg = await Lesson.aggregate([
+        { $match: { course: course._id } },
+        { $group: { _id: null, maxOrder: { $max: "$order" } } }
+      ]);
+      const maxOrder = (agg && agg[0]?.maxOrder) || 0;
+      nextOrder = maxOrder + 1;
+    }
+
+    // Create with retry on duplicate (race protection)
+    let lesson;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        lesson = await Lesson.create({
+          title,
+          description,
+          content: {
+            type: req.file || req.body.videoUrl ? 'video' : 
+                  req.body.youtubeUrl ? 'youtube' : 
+                  req.body.questions ? (req.body.type === 'assessment' ? 'assessment' : 'quiz') : 
+                  'text',
+            data: contentData
+          },
+          course: course._id,
+          order: nextOrder,
+          duration: req.body.duration || 0,
+          isPreview: isPreview || false
+        });
+        break; // success
+      } catch (err) {
+        if (err && err.code === 11000 && err.keyPattern && err.keyPattern.course && err.keyPattern.order) {
+          nextOrder += 1; // bump and retry
+          continue;
+        }
+        throw err;
+      }
+    }
+    if (!lesson) {
+      return res.status(500).json({ success: false, message: 'Failed to create lesson due to ordering conflict' });
+    }
 
     course.lessons.push(lesson._id);
     course.totalLessons = course.lessons.length;

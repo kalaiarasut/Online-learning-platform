@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useCourse } from '../../context/CourseContext';
 import { useAuth } from '../../context/AuthContext';
 
@@ -11,6 +11,72 @@ const LessonPlayer = ({ lesson, enrollment, onLessonComplete, onBookmark }) => {
   const [isBookmarked, setIsBookmarked] = useState(
     user?.bookmarkedLessons?.includes(lesson._id) || false
   );
+
+  // --- YouTube play support (client-side fallback) ---
+  const [ytId, setYtId] = useState(lesson?.content?.data?.videoId || null);
+  const [ytPlaying, setYtPlaying] = useState(false);
+  const [ytThumb, setYtThumb] = useState(
+    lesson?.content?.data?.thumbnailUrl || null
+  );
+
+  const extractYouTubeVideoId = (url) => {
+    if (!url || typeof url !== 'string') return null;
+    const regex = /(?:youtube\.com\/(?:[^\/]+\/.+\/|(?:v|e(?:mbed)?)\/|.*[?&]v=)|youtu\.be\/)([^"&?\/\s]{11})/;
+    const match = url.match(regex);
+    return match ? match[1] : null;
+  };
+
+  useEffect(() => {
+    // Reset playback state on lesson change and derive videoId if missing
+    setYtPlaying(false);
+    const content = lesson?.content?.data || {};
+    if (content.videoId) {
+      setYtId(content.videoId);
+      // Prefer server-provided thumbnail if present; else build from ID
+      setYtThumb(content.thumbnailUrl || `https://img.youtube.com/vi/${content.videoId}/maxresdefault.jpg`);
+    } else if (content.youtubeUrl) {
+      const id = extractYouTubeVideoId(content.youtubeUrl);
+      if (id) setYtId(id);
+      else setYtId(null);
+      // Build thumbnail from parsed id (if available)
+      if (id) setYtThumb(`https://img.youtube.com/vi/${id}/maxresdefault.jpg`);
+      else setYtThumb(null);
+    } else {
+      setYtId(null);
+      setYtThumb(null);
+    }
+  }, [lesson?._id]);
+
+  const handleThumbError = (e) => {
+    // Fallback chain: maxresdefault -> hqdefault -> mqdefault
+    if (!ytId) return;
+    const current = e?.target?.src || '';
+    if (current.includes('maxresdefault')) {
+      setYtThumb(`https://img.youtube.com/vi/${ytId}/hqdefault.jpg`);
+    } else if (current.includes('hqdefault')) {
+      setYtThumb(`https://img.youtube.com/vi/${ytId}/mqdefault.jpg`);
+    }
+  };
+
+  const handleYouTubePlay = () => {
+    const content = lesson?.content?.data || {};
+    if (ytId) {
+      setYtPlaying(true);
+      return;
+    }
+    if (content.youtubeUrl) {
+      const id = extractYouTubeVideoId(content.youtubeUrl);
+      if (id) {
+        setYtId(id);
+        setYtPlaying(true);
+        return;
+      }
+      // Fallback: open original URL if we cannot parse the ID
+      try {
+        window.open(content.youtubeUrl, '_blank', 'noopener,noreferrer');
+      } catch (_) { /* noop */ }
+    }
+  };
 
   const handleMarkComplete = async () => {
     if (enrollment && !isCompleted) {
@@ -44,7 +110,7 @@ const LessonPlayer = ({ lesson, enrollment, onLessonComplete, onBookmark }) => {
       case 'video':
         return (
           <div className="relative bg-black rounded-lg overflow-hidden">
-            <div className="aspect-w-16 aspect-h-9">
+            <div className="aspect-video">
               {lesson.content.data?.videoUrl ? (
                 <video
                   controls
@@ -74,28 +140,62 @@ const LessonPlayer = ({ lesson, enrollment, onLessonComplete, onBookmark }) => {
       case 'youtube':
         return (
           <div className="relative bg-black rounded-lg overflow-hidden">
-            <div className="aspect-w-16 aspect-h-9">
-              {lesson.content.data?.videoId ? (
+            <div className="aspect-video">
+              {(ytId && ytPlaying) ? (
                 <iframe
-                  src={`https://www.youtube.com/embed/${lesson.content.data.videoId}`}
+                  src={`https://www.youtube.com/embed/${ytId}?autoplay=1`}
                   title={lesson.title}
                   frameBorder="0"
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                   allowFullScreen
                   className="w-full h-full"
                 />
-              ) : (
-                <div className="flex items-center justify-center h-96 bg-gray-900 text-white">
-                  <div className="text-center">
-                    <svg className="mx-auto h-16 w-16 mb-4" fill="currentColor" viewBox="0 0 20 20">
-                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clipRule="evenodd" />
-                    </svg>
-                    <p className="text-lg">YouTube Video Lesson</p>
-                    <p className="text-sm text-gray-300 mt-2">
-                      Duration: {lesson.duration || 0} minutes
-                    </p>
+              ) : ytId ? (
+                // Show a clickable overlay that starts playback
+                <button
+                  type="button"
+                  onClick={handleYouTubePlay}
+                  className="relative w-full h-full text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  aria-label="Play YouTube video"
+                >
+                  {/* Thumbnail background */}
+                  {ytThumb && (
+                    <img
+                      src={ytThumb}
+                      alt={lesson.title || 'YouTube thumbnail'}
+                      className="absolute inset-0 w-full h-full object-cover"
+                      onError={handleThumbError}
+                    />
+                  )}
+                  {/* Dark gradient overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-black/20 to-black/60" />
+                  {/* Centered play control */}
+                  <div className="relative z-10 w-full h-full flex flex-col items-center justify-center">
+                    <div className="flex items-center justify-center w-16 h-16 rounded-full bg-white/90 hover:bg-white transition ring-1 ring-black/10 shadow">
+                      <svg className="w-8 h-8 text-black" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M6.5 5.5a1 1 0 011.555-.832l6 4a1 1 0 010 1.664l-6 4A1 1 0 016.5 13.5v-8z" clipRule="evenodd" />
+                      </svg>
+                    </div>
+                    <p className="mt-3 text-lg font-medium drop-shadow">YouTube Video Lesson</p>
+                    <p className="text-sm text-gray-200">Click to play</p>
                   </div>
-                </div>
+                </button>
+              ) : (
+                // No ID and cannot infer yet — show generic panel clickable to try playing/opening URL
+                <button
+                  type="button"
+                  onClick={handleYouTubePlay}
+                  className="w-full h-full flex flex-col items-center justify-center text-white bg-gray-900"
+                  aria-label="Open YouTube video"
+                >
+                  <div className="flex items-center justify-center w-16 h-16 rounded-full bg-white/20">
+                    <svg className="w-8 h-8" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M6.5 5.5a1 1 0 011.555-.832l6 4a1 1 0 010 1.664l-6 4A1 1 0 016.5 13.5v-8z" clipRule="evenodd" />
+                    </svg>
+                  </div>
+                  <p className="mt-3 text-lg">YouTube Video Lesson</p>
+                  <p className="text-sm text-gray-300">Duration: {lesson.duration || 0} minutes</p>
+                </button>
               )}
             </div>
           </div>

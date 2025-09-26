@@ -71,6 +71,18 @@ LearnMate is a comprehensive online learning platform built with the MERN stack 
    CLIENT_URL=http://localhost:5173
    ```
 
+   Atlas example:
+   ```env
+   NODE_ENV=production
+   PORT=5000
+   MONGODB_URI=mongodb+srv://<USER>:<PASS>@<cluster>.mongodb.net/learnmate?retryWrites=true&w=majority&appName=Learnmate
+   JWT_SECRET=your_super_secret_jwt_key_here
+   JWT_EXPIRE=30d
+   CLIENT_URL=http://localhost:5173
+   ```
+
+   To revert to local Mongo, just switch `MONGODB_URI` back to `mongodb://localhost:27017/learnmate` in `server/.env`.
+
 4. **Start MongoDB:**
    - Local: Ensure MongoDB service is running
    - Atlas: Use your MongoDB Atlas connection string
