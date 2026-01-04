@@ -339,7 +339,7 @@ const Signup = () => {
             {/* Google Signup Button */}
             <div>
               <a
-                href={`${import.meta.env.VITE_API_URL || 'http://localhost:5000'}/api/auth/google`}
+                href={`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api'}/auth/google`}
                 className="w-full flex justify-center items-center py-2 px-4 border border-gray-300 rounded-md shadow-sm bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500"
               >
                 <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
