@@ -780,14 +780,14 @@ const GroupDiscussion = ({ courseId, isEnrolled, isAdminView = false }) => {
                     <div key={message._id} className="bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors">
                       <div className="flex items-start gap-2">
                         <img
-                          src={message.author.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(message.author.name)}&background=random`}
-                          alt={message.author.name}
+                          src={message.author?.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(message.author?.name || 'User')}&background=random`}
+                          alt={message.author?.name || 'User'}
                           className="w-6 h-6 rounded-full flex-shrink-0"
                         />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-0.5">
-                            <span className="font-medium text-sm text-gray-900">{message.author.name}</span>
-                            {message.author.role === 'course_admin' && (
+                            <span className="font-medium text-sm text-gray-900">{message.author?.name || 'Unknown User'}</span>
+                            {message.author?.role === 'course_admin' && (
                               <span className="bg-purple-100 text-purple-800 px-1.5 py-0.5 rounded text-xs font-medium">
                                 Course Provider
                               </span>
@@ -846,14 +846,14 @@ const GroupDiscussion = ({ courseId, isEnrolled, isAdminView = false }) => {
                             <div key={reply._id} className="bg-white rounded-lg p-2 hover:bg-gray-50 transition-colors">
                               <div className="flex items-start gap-2">
                                 <img
-                                  src={reply.author.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(reply.author.name)}&background=random`}
-                                  alt={reply.author.name}
+                                  src={reply.author?.profilePicture || `https://ui-avatars.com/api/?name=${encodeURIComponent(reply.author?.name || 'User')}&background=random`}
+                                  alt={reply.author?.name || 'User'}
                                   className="w-5 h-5 rounded-full flex-shrink-0"
                                 />
                                 <div className="flex-1 min-w-0">
                                   <div className="flex items-center gap-2 mb-0.5">
-                                    <span className="font-medium text-xs text-gray-900">{reply.author.name}</span>
-                                    {reply.author.role === 'course_admin' && (
+                                    <span className="font-medium text-xs text-gray-900">{reply.author?.name || 'Unknown User'}</span>
+                                    {reply.author?.role === 'course_admin' && (
                                       <span className="bg-purple-100 text-purple-800 px-1 py-0.5 rounded text-xs font-medium">
                                         Course Provider
                                       </span>
