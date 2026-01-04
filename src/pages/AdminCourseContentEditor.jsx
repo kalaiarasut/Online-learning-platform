@@ -14,7 +14,7 @@ const AdminCourseContentEditor = () => {
   const { courseId } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
-  
+
   const [course, setCourse] = useState(null);
   const [modules, setModules] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ const AdminCourseContentEditor = () => {
   const [dragInfo, setDragInfo] = useState(null); // { type: 'module'|'lesson', fromIndex, moduleId }
   const [dragOverModuleIdx, setDragOverModuleIdx] = useState(null);
   const [dragOverLessonKey, setDragOverLessonKey] = useState(null); // `${moduleId}:${lessonIndex}`
-  
+
   const [moduleForm, setModuleForm] = useState({
     title: ''
   });
@@ -71,12 +71,13 @@ const AdminCourseContentEditor = () => {
   const [aiSelected, setAiSelected] = useState(new Set());
   const [showAIPanel, setShowAIPanel] = useState(false);
   const [aiDifficulty, setAiDifficulty] = useState('medium');
+  const [lastGeneratedDifficulty, setLastGeneratedDifficulty] = useState(null); // Track difficulty used for last generation
 
   // Basic similarity function (Jaccard on lowercased words) for deduplication
   const questionSimilarity = (a, b) => {
     if (!a || !b) return 0;
-    const wa = new Set(a.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean));
-    const wb = new Set(b.toLowerCase().replace(/[^a-z0-9\s]/g,'').split(/\s+/).filter(Boolean));
+    const wa = new Set(a.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean));
+    const wb = new Set(b.toLowerCase().replace(/[^a-z0-9\s]/g, '').split(/\s+/).filter(Boolean));
     if (wa.size === 0 || wb.size === 0) return 0;
     let inter = 0;
     wa.forEach(w => { if (wb.has(w)) inter++; });
@@ -164,7 +165,7 @@ const AdminCourseContentEditor = () => {
         if (el) {
           el.focus();
           const caretPos = before.length + processed.length;
-          try { el.setSelectionRange(caretPos, caretPos); } catch(_){}
+          try { el.setSelectionRange(caretPos, caretPos); } catch (_) { }
         }
       });
       return;
@@ -185,7 +186,7 @@ const AdminCourseContentEditor = () => {
         // Preserve paragraphs
         td.addRule('preserveLineBreaks', {
           filter: ['p'],
-            replacement: (content) => `${content}\n\n`
+          replacement: (content) => `${content}\n\n`
         });
 
         // Normalize assorted bullet symbols to markdown '-'
@@ -202,13 +203,13 @@ const AdminCourseContentEditor = () => {
               // Detect list style types (a, A, i, I)
               const style = parent.getAttribute('type');
               let markerNumber;
-              switch(style){
+              switch (style) {
                 case 'a': markerNumber = String.fromCharCode(97 + index) + '.'; break;
                 case 'A': markerNumber = String.fromCharCode(65 + index) + '.'; break;
                 case 'i': case 'I': {
-                  const romans = ['i','ii','iii','iv','v','vi','vii','viii','ix','x'];
-                  const r = romans[index] || (index+1).toString();
-                  markerNumber = style === 'I' ? r.toUpperCase()+'.' : r+'.';
+                  const romans = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'];
+                  const r = romans[index] || (index + 1).toString();
+                  markerNumber = style === 'I' ? r.toUpperCase() + '.' : r + '.';
                   break;
                 }
                 default: markerNumber = (index + 1) + '.';
@@ -222,12 +223,12 @@ const AdminCourseContentEditor = () => {
 
         // After conversion cleanup: remove duplicate markers from Turndown's own list handling
         const originalTurndown = td.turndown.bind(td);
-        td.turndown = function() {
+        td.turndown = function () {
           let md = originalTurndown.apply(td, arguments);
           // Collapse accidental double bullets (e.g., '- - content')
           md = md.replace(/^(-|\d+\.)\s+(-|\d+\.)\s+/gm, '$1 ');
           // Normalize bullet symbols that slipped through
-            md = md.replace(/^[*+•·–—]\s+/gm, '- ');
+          md = md.replace(/^[*+•·–—]\s+/gm, '- ');
           return md;
         };
 
@@ -249,7 +250,7 @@ const AdminCourseContentEditor = () => {
         requestAnimationFrame(() => {
           el.focus();
           const caretPos = before.length + markdown.length;
-          try { el.setSelectionRange(caretPos, caretPos); } catch (_) {}
+          try { el.setSelectionRange(caretPos, caretPos); } catch (_) { }
         });
       }
     } catch (err) {
@@ -272,7 +273,7 @@ const AdminCourseContentEditor = () => {
         api.get(`/courses/${courseId}`),
         moduleService.getModules(courseId)
       ]);
-      
+
       setCourse(courseRes.data?.data || courseRes.data);
       if (modulesRes.success) {
         setModules(modulesRes.data);
@@ -311,7 +312,7 @@ const AdminCourseContentEditor = () => {
   const handleCreateModule = async (e) => {
     e.preventDefault();
     if (!moduleForm.title) return;
-    
+
     try {
       const res = await moduleService.createModule(courseId, moduleForm);
       if (res.success) {
@@ -326,7 +327,7 @@ const AdminCourseContentEditor = () => {
   const handleUpdateModule = async (e) => {
     e.preventDefault();
     if (!moduleForm.title || !editingModule) return;
-    
+
     try {
       const res = await moduleService.updateModule(editingModule._id, moduleForm);
       if (res.success) {
@@ -342,15 +343,15 @@ const AdminCourseContentEditor = () => {
     e.preventDefault();
     if (!lessonForm.title || !selectedModuleId) return;
     if (lessonForm.type === 'video' && videoError) return; // Block submit on validation error
-    
+
     try {
       let res;
       if (lessonForm.type === 'video') {
         const fd = new FormData();
         fd.append('title', lessonForm.title);
         fd.append('description', (lessonForm.content && typeof lessonForm.content === 'string'
-          ? lessonForm.content.replace(/[#>*`\-_|]/g,'').split(/\n/).map(l=>l.trim()).filter(Boolean)[0] || 'Video lesson'
-          : 'Video lesson').slice(0,180));
+          ? lessonForm.content.replace(/[#>*`\-_|]/g, '').split(/\n/).map(l => l.trim()).filter(Boolean)[0] || 'Video lesson'
+          : 'Video lesson').slice(0, 180));
         fd.append('duration', lessonForm.duration || 15);
         fd.append('moduleId', selectedModuleId);
         fd.append('type', 'video');
@@ -358,7 +359,7 @@ const AdminCourseContentEditor = () => {
           fd.append('video', videoFile);
         } else if (lessonForm.content) {
           // fallback to URL if user still wants to link
-            fd.append('videoUrl', lessonForm.content);
+          fd.append('videoUrl', lessonForm.content);
         }
         // Track upload progress only when an actual file is being sent
         if (videoFile) {
@@ -389,7 +390,7 @@ const AdminCourseContentEditor = () => {
         const body = {
           title: lessonForm.title,
           description: (lessonForm.content && typeof lessonForm.content === 'string'
-            ? lessonForm.content.replace(/[#>*`\-_|]/g,'').split(/\n/).map(l=>l.trim()).filter(Boolean)[0] || 'Auto generated description'
+            ? lessonForm.content.replace(/[#>*`\-_|]/g, '').split(/\n/).map(l => l.trim()).filter(Boolean)[0] || 'Auto generated description'
             : 'Auto generated description').slice(0, 180),
           duration: lessonForm.duration || 15,
           moduleId: selectedModuleId,
@@ -420,7 +421,7 @@ const AdminCourseContentEditor = () => {
   // Validate and set selected video file
   const handleVideoFile = (file) => {
     if (!file) return;
-    const allowed = ['video/mp4','video/webm','video/ogg','video/quicktime'];
+    const allowed = ['video/mp4', 'video/webm', 'video/ogg', 'video/quicktime'];
     if (!allowed.includes(file.type)) {
       setVideoError('Unsupported format. Allowed: MP4, WebM, OGG, MOV');
       setVideoFile(null);
@@ -489,9 +490,9 @@ const AdminCourseContentEditor = () => {
       if (res?.data?.success) {
         if (res.data.replacedVideo) {
           // Diagnostics: show auth mode used for new upload
-            if (res.data.uploadedWith) {
-              console.info('[LessonUpdate] New video uploaded using auth mode:', res.data.uploadedWith);
-            }
+          if (res.data.uploadedWith) {
+            console.info('[LessonUpdate] New video uploaded using auth mode:', res.data.uploadedWith);
+          }
           if (res.data.oldDriveDeleted === false || res.data.oldLocalDeleted === false) {
             console.warn('[LessonUpdate] Old file cleanup incomplete', {
               oldDriveDeleted: res.data.oldDriveDeleted,
@@ -518,7 +519,7 @@ const AdminCourseContentEditor = () => {
 
   const handleDeleteModule = async (moduleId) => {
     if (!window.confirm('Delete this module and all its lessons?')) return;
-    
+
     try {
       const res = await moduleService.deleteModule(moduleId);
       if (res.success) {
@@ -531,7 +532,7 @@ const AdminCourseContentEditor = () => {
 
   const handleDeleteLesson = async (lessonId) => {
     if (!window.confirm('Delete this lesson?')) return;
-    
+
     try {
       await api.delete(`/lessons/${lessonId}`);
       fetchCourseData();
@@ -556,8 +557,8 @@ const AdminCourseContentEditor = () => {
       const lType = data.content?.type || 'text';
       const contentVal = lType === 'video' ? (data.content?.data?.videoUrl || '')
         : lType === 'youtube' ? (data.content?.data?.youtubeUrl || '')
-        : lType === 'quiz' || lType === 'assessment' ? ''
-        : (data.content?.data?.htmlContent || '');
+          : lType === 'quiz' || lType === 'assessment' ? ''
+            : (data.content?.data?.htmlContent || '');
       setLessonForm({
         title: data.title || '',
         type: lType,
@@ -614,7 +615,7 @@ const AdminCourseContentEditor = () => {
   }
 
   const totalLessons = modules.reduce((total, mod) => total + (mod.lessons?.length || 0), 0);
-  const totalDuration = modules.reduce((total, mod) => 
+  const totalDuration = modules.reduce((total, mod) =>
     total + (mod.lessons?.reduce((lessonTotal, lesson) => lessonTotal + (lesson.duration || 0), 0) || 0), 0
   );
 
@@ -643,7 +644,7 @@ const AdminCourseContentEditor = () => {
     setDragOverModuleIdx(null);
     setDragInfo(null);
     if (fromIndex === targetIndex) return;
-    const ordered = reorderArray([...modules].sort((a,b)=>a.order-b.order), fromIndex, targetIndex)
+    const ordered = reorderArray([...modules].sort((a, b) => a.order - b.order), fromIndex, targetIndex)
       .map((m, i) => ({ ...m, order: i + 1 }));
     setModules(ordered);
     try {
@@ -795,7 +796,7 @@ const AdminCourseContentEditor = () => {
           {[...modules].sort((a, b) => a.order - b.order).map((module, moduleIndex) => (
             <div
               key={module._id}
-              className={`bg-white rounded-lg border ${dragOverModuleIdx===moduleIndex ? 'ring-2 ring-blue-300' : ''}`}
+              className={`bg-white rounded-lg border ${dragOverModuleIdx === moduleIndex ? 'ring-2 ring-blue-300' : ''}`}
               // Removed draggable from wrapper to reduce nested DnD conflicts
               onDragOver={(e) => onModuleDragOver(e, moduleIndex)}
               onDrop={(e) => onModuleDrop(e, moduleIndex)}
@@ -856,7 +857,7 @@ const AdminCourseContentEditor = () => {
                     {[...(module.lessons || [])]/* removed .sort((a, b) => a.order - b.order) since server returns ordered */.map((lesson, lessonIndex) => (
                       <div
                         key={lesson._id}
-                        className={`border border-gray-200 rounded-lg p-4 ${dragOverLessonKey===`${module._id}:${lessonIndex}` ? 'ring-2 ring-blue-300' : ''}`}
+                        className={`border border-gray-200 rounded-lg p-4 ${dragOverLessonKey === `${module._id}:${lessonIndex}` ? 'ring-2 ring-blue-300' : ''}`}
                         draggable
                         onDragStart={() => onLessonDragStart(module._id, lessonIndex)}
                         onDragOver={(e) => onLessonDragOver(e, module._id, lessonIndex)}
@@ -990,7 +991,7 @@ const AdminCourseContentEditor = () => {
               {/* Basic Information */}
               <div className="mb-6">
                 <h3 className="font-medium text-gray-900 mb-4 pb-2 border-b">Basic Information</h3>
-                
+
                 <div className="grid grid-cols-2 gap-4 mb-4">
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1029,13 +1030,13 @@ const AdminCourseContentEditor = () => {
               {/* Content Details */}
               <div className="mb-6">
                 <h3 className="font-medium text-gray-900 mb-4 pb-2 border-b">Content Details</h3>
-                
+
                 <div className="mb-4">
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     {lessonForm.type === 'video' ? 'Video File or URL' :
-                     lessonForm.type === 'youtube' ? 'YouTube URL' :
-                     lessonForm.type === 'quiz' ? 'Quiz Questions' :
-                     lessonForm.type === 'assessment' ? 'Assessment Questions' : 'Article Content'}
+                      lessonForm.type === 'youtube' ? 'YouTube URL' :
+                        lessonForm.type === 'quiz' ? 'Quiz Questions' :
+                          lessonForm.type === 'assessment' ? 'Assessment Questions' : 'Article Content'}
                   </label>
                   {lessonForm.type === 'text' ? (
                     <>
@@ -1090,12 +1091,12 @@ Blank line = new paragraph`}</pre>
                         </div>
                         <div className="flex items-center gap-2 flex-wrap">
                           <div className="flex items-center text-[11px] bg-white rounded-md overflow-hidden border border-blue-200">
-                            {['easy','medium','hard'].map(level => (
+                            {['easy', 'medium', 'hard'].map(level => (
                               <button
                                 key={level}
                                 type="button"
                                 onClick={() => setAiDifficulty(level)}
-                                className={`px-2 py-1 uppercase tracking-wide font-semibold ${aiDifficulty===level ? 'bg-blue-600 text-white' : 'text-blue-600 hover:bg-blue-100'}`}
+                                className={`px-2 py-1 uppercase tracking-wide font-semibold ${aiDifficulty === level ? 'bg-blue-600 text-white' : 'text-blue-600 hover:bg-blue-100'}`}
                               >{level}</button>
                             ))}
                           </div>
@@ -1104,14 +1105,17 @@ Blank line = new paragraph`}</pre>
                             disabled={aiGenerating}
                             onClick={async () => {
                               setShowAIPanel(true);
-                              if (aiSuggestions.length === 0) {
+                              // Regenerate if: no suggestions OR difficulty changed
+                              const shouldRegenerate = aiSuggestions.length === 0 || lastGeneratedDifficulty !== aiDifficulty;
+                              if (shouldRegenerate) {
                                 setAiError(null);
                                 setAiGenerating(true);
+                                setAiSuggestions([]); // Clear old suggestions
                                 try {
                                   const aggregatedContext = modules.map(m => (m.lessons || []).map(l => `${l.title}: ${l.content?.data?.htmlContent || ''}`).join('\n')).join('\n');
                                   let qs = await generateQuizQuestions({
                                     topic: course?.title || lessonForm.title,
-                                    lessonContent: (lessonForm.content || aggregatedContext).slice(0,4000),
+                                    lessonContent: (lessonForm.content || aggregatedContext).slice(0, 4000),
                                     count: 10,
                                     difficulty: aiDifficulty
                                   });
@@ -1126,6 +1130,7 @@ Blank line = new paragraph`}</pre>
                                   qs = filtered;
                                   setAiSuggestions(qs);
                                   setAiSelected(new Set(qs.map(q => q.id))); // select all by default
+                                  setLastGeneratedDifficulty(aiDifficulty); // Track which difficulty was used
                                 } catch (e) {
                                   setAiError(e.message || 'Failed to generate');
                                 } finally {
@@ -1134,7 +1139,11 @@ Blank line = new paragraph`}</pre>
                               }
                             }}
                             className="px-3 py-2 text-xs sm:text-sm bg-blue-600 hover:bg-blue-700 text-white rounded-md disabled:opacity-50"
-                          >{aiGenerating ? 'Generating…' : (aiSuggestions.length ? 'View AI Suggestions' : 'Generate with AI')}</button>
+                          >{aiGenerating ? 'Generating…' : (
+                            aiSuggestions.length > 0 && lastGeneratedDifficulty !== aiDifficulty
+                              ? `Regenerate (${aiDifficulty})`
+                              : (aiSuggestions.length ? 'View AI Suggestions' : 'Generate with AI')
+                          )}</button>
                           {showAIPanel && (
                             <button type="button" onClick={() => setShowAIPanel(false)} className="px-2 py-2 text-xs border rounded-md bg-white hover:bg-gray-50">Close</button>
                           )}
@@ -1253,7 +1262,7 @@ Blank line = new paragraph`}</pre>
                               ✕
                             </button>
                           </div>
-                          
+
                           <div className="mb-3">
                             <input
                               type="text"
@@ -1297,7 +1306,7 @@ Blank line = new paragraph`}</pre>
                           </div>
                         </div>
                       ))}
-                      
+
                       <button
                         type="button"
                         onClick={addQuestion}
@@ -1348,7 +1357,7 @@ Blank line = new paragraph`}</pre>
                               <div className="w-full">
                                 <div className="flex items-center justify-between text-xs text-gray-600 font-medium mb-1">
                                   <span className="truncate max-w-[65%]" title={videoFile.name}>{videoFile.name}</span>
-                                  <span>{(videoFile.size/1024/1024).toFixed(1)} MB</span>
+                                  <span>{(videoFile.size / 1024 / 1024).toFixed(1)} MB</span>
                                 </div>
                                 <div className="flex gap-2 mt-2">
                                   <button type="button" onClick={() => { setVideoFile(null); setVideoError(''); }} className="px-2 py-1 text-[11px] rounded bg-gray-100 hover:bg-gray-200 border border-gray-300">Remove</button>
@@ -1416,10 +1425,10 @@ Blank line = new paragraph`}</pre>
                 </button>
                 <button
                   type="submit"
-                  disabled={uploading || (lessonForm.type==='video' && videoError)}
+                  disabled={uploading || (lessonForm.type === 'video' && videoError)}
                   className={`flex-1 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
-                  {editingLesson ? (lessonForm.type==='video' && videoFile ? 'Replace Video' : 'Update Lesson') : 'Add Lesson'}
+                  {editingLesson ? (lessonForm.type === 'video' && videoFile ? 'Replace Video' : 'Update Lesson') : 'Add Lesson'}
                 </button>
               </div>
             </form>
@@ -1448,7 +1457,7 @@ Blank line = new paragraph`}</pre>
             <div className="mb-4">
               <div className="w-full h-3 bg-gray-200 rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-200 ${uploadPhase==='error' ? 'bg-red-500' : 'bg-blue-600'}`}
+                  className={`h-full transition-all duration-200 ${uploadPhase === 'error' ? 'bg-red-500' : 'bg-blue-600'}`}
                   style={{ width: `${uploadProgress}%` }}
                 />
               </div>

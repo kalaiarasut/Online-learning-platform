@@ -44,7 +44,7 @@ LearnMate started as a minimal MVP (browse → enroll → learn) and has evolved
 * **Online Users** – See who's currently viewing the course discussions
 
 ### AI & Smart Authoring
-* Student AI Chat Widget (OpenAI) – contextual Q&A helper (model configurable via `OPENAI_API_KEY`).
+* Student AI Chat Widget – contextual Q&A helper (Gemini default, OpenAI fallback).
 * Admin AI quiz generation:
    * Difficulty selector (easy / medium / hard / mixed)
    * Regenerate & "More like this" per question group
@@ -109,7 +109,8 @@ Drive upload gracefully degrades: if credentials missing or quota error → rema
 - **bcryptjs** - Password hashing
  - **googleapis** - Drive API integration
  - **multer** - File upload handling
- - **OpenAI API** - AI chat & quiz generation
+ - **Google Gemini API** - AI chat & quiz generation (default)
+ - **OpenAI API** - AI fallback provider
 
 ## 🔧 Installation & Setup
 
@@ -139,7 +140,8 @@ Drive upload gracefully degrades: if credentials missing or quota error → rema
    JWT_SECRET=your_super_secret_jwt_key_here
    JWT_EXPIRE=30d
    CLIENT_URL=http://localhost:5173
-   OPENAI_API_KEY=sk-... (required for AI chat/quiz)
+   GEMINI_API_KEY=your-gemini-key (required for AI features)
+   OPENAI_API_KEY=sk-... (optional fallback)
    ```
 
    Atlas example:
@@ -198,7 +200,9 @@ Authorize → tokens saved at `server/oauth/drive-tokens.json` (gitignored). On 
 |----------|---------|----------|
 | MONGODB_URI | DB connection | Yes |
 | JWT_SECRET | Auth signing | Yes |
-| OPENAI_API_KEY | AI chat/quiz | Yes (for AI features) |
+| GEMINI_API_KEY | AI chat/quiz (default) | Yes (for AI features) |
+| GEMINI_MODEL | Gemini model name | No (defaults to gemini-1.5-flash) |
+| OPENAI_API_KEY | AI fallback | No (used if Gemini unavailable) |
 | GOOGLE_SERVICE_ACCOUNT_EMAIL | Drive (service) | No |
 | GOOGLE_SERVICE_ACCOUNT_PRIVATE_KEY | Drive (service) | No |
 | GOOGLE_DRIVE_PARENT_FOLDER_ID | Drive folder target | No (needed if using Drive) |
@@ -237,13 +241,14 @@ If both OAuth tokens and service account exist, OAuth is preferred (personal mod
 | Video (Drive SA) | ✅ | Public link permission auto-set |
 | Video (Drive OAuth) | ✅ | Personal Gmail tokens; embed preview |
 | YouTube lessons | ✅ | Extract ID + lazy play |
-| AI Chat (student) | ✅ | Floating widget, conversation history client-side |
-| AI Quiz suggestions | ✅ | Difficulty, regenerate, more-like-this, dedupe |
+| AI Chat (student) | ✅ | Floating widget, Gemini default w/ OpenAI fallback |
+| AI Quiz suggestions | ✅ | Gemini-powered difficulty, regenerate, more-like-this |
 | Quiz player | ✅ | Timer, score, review, retake |
 | Assessment placeholder | ✅ | Modular player component |
 | Lesson order retry | ✅ | Prevent duplicate order collisions |
 | Bookmarks | ✅ | Per-user bookmarks |
-| OpenAI integration | ✅ | Chat + question generation |
+| Gemini integration | ✅ | Default AI provider for chat + quiz |
+| OpenAI fallback | ✅ | Automatic fallback if Gemini unavailable |
 | OAuth token script | ✅ | `node scripts/oauthInit.js` |
 | Drive logging & fallback | ✅ | Skips gracefully if misconfigured |
 | Similarity filter | ✅ | Jaccard threshold to remove near duplicates |
@@ -304,8 +309,15 @@ Similarity Heuristic: token set overlap ≥ ~85% treated as duplicate.
 | AI quiz duplicates | Similar semantics | Adjust threshold or manual deselect |
 | Slow Drive preview | Large file still processing | Wait or provide local fallback |
 
-## 🤖 OpenAI Usage
-Minimal temperature tuning; quiz generation uses structured JSON prompt with difficulty scaling + variant generation. Consider adding rate limiting & caching in production.
+## 🤖 AI Provider Configuration
+LearnMate uses **Google Gemini** as the default AI provider (via `@google/generative-ai` SDK), with automatic fallback to **OpenAI** if Gemini is unavailable.
+
+| Provider | Use Case | Configuration |
+|----------|---------|---------------|
+| Gemini (default) | Chat, Quiz Gen, Variants | Set `GEMINI_API_KEY` in `.env` |
+| OpenAI (fallback) | Same features | Set `OPENAI_API_KEY` as backup |
+
+Get your Gemini API key from [Google AI Studio](https://aistudio.google.com/apikey). Quiz generation uses structured JSON prompts with difficulty scaling. Consider adding rate limiting & caching in production.
 
 ---
 

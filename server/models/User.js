@@ -18,9 +18,14 @@ const userSchema = new mongoose.Schema({
       'Please provide a valid email'
     ]
   },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true // Allows null values while maintaining uniqueness for non-null
+  },
   password: {
     type: String,
-    required: [true, 'Please provide a password'],
+    required: function () { return !this.googleId; }, // Password required only if not using Google OAuth
     minlength: 6,
     select: false
   },
@@ -58,16 +63,16 @@ const userSchema = new mongoose.Schema({
 });
 
 // Hash password before saving
-userSchema.pre('save', async function(next) {
+userSchema.pre('save', async function (next) {
   if (!this.isModified('password')) return next();
-  
+
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
   next();
 });
 
 // Compare password method
-userSchema.methods.comparePassword = async function(candidatePassword) {
+userSchema.methods.comparePassword = async function (candidatePassword) {
   return await bcrypt.compare(candidatePassword, this.password);
 };
 

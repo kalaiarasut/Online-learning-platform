@@ -22,10 +22,10 @@ router.post('/register', [
       return res.status(400).json({ errors: errors.array() });
     }
 
-  const { name, email, password } = req.body;
+    const { name, email, password } = req.body;
 
     // Check if user already exists
-  let user = await User.findOne({ email });
+    let user = await User.findOne({ email });
     if (user) {
       return res.status(400).json({ msg: 'User already exists' });
     }
@@ -37,13 +37,13 @@ router.post('/register', [
       password
     });
 
-  // Save user (password will be hashed by pre-save hook)
-  await user.save();
+    // Save user (password will be hashed by pre-save hook)
+    await user.save();
 
-  // Provider applications are submitted separately
+    // Provider applications are submitted separately
 
-  // Create JWT payload (flatten for simpler decode)
-  const payload = { id: user.id };
+    // Create JWT payload (flatten for simpler decode)
+    const payload = { id: user.id };
 
     // Sign JWT
     jwt.sign(
@@ -87,7 +87,7 @@ router.post('/login', [
     const { email, password } = req.body;
 
     // Check if user exists
-  let user = await User.findOne({ email }).select('+password');
+    let user = await User.findOne({ email }).select('+password');
     if (!user) {
       return res.status(400).json({ msg: 'Invalid credentials' });
     }
@@ -98,8 +98,8 @@ router.post('/login', [
       return res.status(400).json({ msg: 'Invalid credentials' });
     }
 
-  // Create JWT payload
-  const payload = { id: user.id };
+    // Create JWT payload
+    const payload = { id: user.id };
 
     // Sign JWT
     jwt.sign(
@@ -180,6 +180,107 @@ router.put('/user', protect, [
   } catch (error) {
     console.error(error.message);
     res.status(500).send('Server error');
+  }
+});
+
+// ============ Google OAuth ============
+
+// @route   GET /api/auth/google
+// @desc    Redirect to Google OAuth
+// @access  Public
+router.get('/google', (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const redirectUri = `${process.env.API_URL || 'http://localhost:5000'}/api/auth/google/callback`;
+  const scope = encodeURIComponent('openid email profile');
+
+  const googleAuthUrl = `https://accounts.google.com/o/oauth2/v2/auth?client_id=${clientId}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=${scope}&access_type=offline&prompt=consent`;
+
+  res.redirect(googleAuthUrl);
+});
+
+// @route   GET /api/auth/google/callback
+// @desc    Handle Google OAuth callback
+// @access  Public
+router.get('/google/callback', async (req, res) => {
+  try {
+    const { code } = req.query;
+
+    if (!code) {
+      return res.redirect(`${process.env.CLIENT_URL || 'http://localhost:5173'}/login?error=no_code`);
+    }
+
+    // Exchange code for tokens
+    const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        code,
+        client_id: process.env.GOOGLE_CLIENT_ID,
+        client_secret: process.env.GOOGLE_CLIENT_SECRET,
+        redirect_uri: `${process.env.API_URL || 'http://localhost:5000'}/api/auth/google/callback`,
+        grant_type: 'authorization_code'
+      })
+    });
+
+    const tokenData = await tokenResponse.json();
+
+    if (!tokenData.access_token) {
+      console.error('[Google OAuth] Token exchange failed:', tokenData);
+      return res.redirect(`${process.env.CLIENT_URL || 'http://localhost:5173'}/login?error=token_failed`);
+    }
+
+    // Get user info from Google
+    const userInfoResponse = await fetch('https://www.googleapis.com/oauth2/v2/userinfo', {
+      headers: { Authorization: `Bearer ${tokenData.access_token}` }
+    });
+
+    const googleUser = await userInfoResponse.json();
+
+    if (!googleUser.email) {
+      return res.redirect(`${process.env.CLIENT_URL || 'http://localhost:5173'}/login?error=no_email`);
+    }
+
+    // Find or create user
+    let user = await User.findOne({ $or: [{ googleId: googleUser.id }, { email: googleUser.email }] });
+
+    if (!user) {
+      // Create new user
+      user = new User({
+        name: googleUser.name,
+        email: googleUser.email,
+        googleId: googleUser.id,
+        profilePicture: googleUser.picture
+      });
+      await user.save();
+      console.log('[Google OAuth] New user created:', user.email);
+    } else if (!user.googleId) {
+      // Link existing email account to Google
+      user.googleId = googleUser.id;
+      if (!user.profilePicture && googleUser.picture) {
+        user.profilePicture = googleUser.picture;
+      }
+      await user.save();
+      console.log('[Google OAuth] Linked Google to existing user:', user.email);
+    }
+
+    // Create JWT
+    const payload = { id: user.id };
+    const token = jwt.sign(payload, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRE });
+
+    // Redirect to frontend with token
+    const userData = encodeURIComponent(JSON.stringify({
+      id: user.id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      profilePicture: user.profilePicture
+    }));
+
+    res.redirect(`${process.env.CLIENT_URL || 'http://localhost:5173'}/auth/callback?token=${token}&user=${userData}`);
+
+  } catch (error) {
+    console.error('[Google OAuth] Error:', error.message);
+    res.redirect(`${process.env.CLIENT_URL || 'http://localhost:5173'}/login?error=server_error`);
   }
 });
 

@@ -128,7 +128,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   // Login function
-  const login = async (credentials) => {
+  const login = React.useCallback(async (credentials) => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
 
@@ -151,10 +151,10 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
       return { success: false, error: errorMessage };
     }
-  };
+  }, []);
 
   // Register function
-  const register = async (userData) => {
+  const register = React.useCallback(async (userData) => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
 
@@ -180,17 +180,17 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
       return { success: false, error: errorMessage };
     }
-  };
+  }, []);
 
   // Logout function
-  const logout = () => {
+  const logout = React.useCallback(() => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     dispatch({ type: 'LOGOUT' });
-  };
+  }, []);
 
   // Update user profile
-  const updateUser = async (userData) => {
+  const updateUser = React.useCallback(async (userData) => {
     try {
       dispatch({ type: 'SET_LOADING', payload: true });
 
@@ -204,21 +204,32 @@ export const AuthProvider = ({ children }) => {
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
       return { success: false, error: errorMessage };
     }
-  };
+  }, []);
 
   // Clear error
-  const clearError = () => {
+  const clearError = React.useCallback(() => {
     dispatch({ type: 'CLEAR_ERROR' });
-  };
+  }, []);
 
-  const value = {
+  // Set auth from Google OAuth callback
+  const setAuthFromGoogle = React.useCallback((token, user) => {
+    localStorage.setItem('token', token);
+    localStorage.setItem('user', JSON.stringify(user));
+    dispatch({
+      type: 'LOGIN',
+      payload: { user, token }
+    });
+  }, []);
+
+  const value = React.useMemo(() => ({
     ...state,
     login,
     register,
     logout,
     updateUser,
-    clearError
-  };
+    clearError,
+    setAuthFromGoogle
+  }), [state, login, register, logout, updateUser, clearError, setAuthFromGoogle]);
 
   return (
     <AuthContext.Provider value={value}>

@@ -17,6 +17,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import AdminCourseContentEditor from './pages/AdminCourseContentEditor';
 import Login from './pages/Login';
 import Signup from './pages/Signup';
+import GoogleCallback from './pages/GoogleCallback';
 
 // Styles
 import './App.css';
@@ -59,6 +60,7 @@ function App() {
                   <Route path="/admin/courses/:courseId/edit-content" element={<AdminCourseContentEditor />} />
                   <Route path="/login" element={<Login />} />
                   <Route path="/signup" element={<Signup />} />
+                  <Route path="/auth/callback" element={<GoogleCallback />} />
 
                   {/* Fallback route */}
                   <Route path="*" element={
