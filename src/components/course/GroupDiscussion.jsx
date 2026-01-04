@@ -827,7 +827,7 @@ const GroupDiscussion = ({ courseId, isEnrolled, isAdminView = false }) => {
                               </button>
                             </div>
                             {/* Delete button - for author or course_admin */}
-                            {user && ((message.author._id || message.author) === user._id || user.role === 'course_admin') && (
+                            {user && (message.author?._id === user._id || user.role === 'course_admin') && (
                               <button
                                 onClick={() => handleDeleteMessage(message._id)}
                                 className="text-xs text-red-500 hover:text-red-700 font-medium"
@@ -882,7 +882,7 @@ const GroupDiscussion = ({ courseId, isEnrolled, isAdminView = false }) => {
                                       </button>
                                     </div>
                                     {/* Delete button for replies - for author or course_admin */}
-                                    {user && ((reply.author._id || reply.author) === user._id || user.role === 'course_admin') && (
+                                    {user && (reply.author?._id === user._id || user.role === 'course_admin') && (
                                       <button
                                         onClick={() => handleDeleteMessage(reply._id)}
                                         className="text-xs text-red-500 hover:text-red-700"
