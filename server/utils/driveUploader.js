@@ -27,6 +27,12 @@ async function getDrive(forceRefresh = false) {
 
   // Try to get tokens from file first, then from environment variable
   let tokens = null;
+  console.log('[DriveUpload] Token file exists:', fs.existsSync(tokenPath));
+  console.log('[DriveUpload] GOOGLE_DRIVE_OAUTH_TOKENS env exists:', !!process.env.GOOGLE_DRIVE_OAUTH_TOKENS);
+  console.log('[DriveUpload] GOOGLE_OAUTH_TOKENS env exists:', !!process.env.GOOGLE_OAUTH_TOKENS);
+  console.log('[DriveUpload] GOOGLE_OAUTH_CLIENT_ID exists:', !!GOOGLE_OAUTH_CLIENT_ID);
+  console.log('[DriveUpload] GOOGLE_OAUTH_CLIENT_SECRET exists:', !!GOOGLE_OAUTH_CLIENT_SECRET);
+
   if (fs.existsSync(tokenPath)) {
     try {
       const raw = fs.readFileSync(tokenPath, 'utf8');
