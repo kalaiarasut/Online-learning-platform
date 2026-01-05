@@ -22,12 +22,32 @@ async function getDrive(forceRefresh = false) {
     return null;
   }
 
-  // Prefer OAuth if tokens available
+  // Prefer OAuth if tokens available (from file or env var)
   const tokenPath = path.join(process.cwd(), 'oauth', 'drive-tokens.json');
-  if (GOOGLE_OAUTH_CLIENT_ID && GOOGLE_OAUTH_CLIENT_SECRET && fs.existsSync(tokenPath)) {
+
+  // Try to get tokens from file first, then from environment variable
+  let tokens = null;
+  if (fs.existsSync(tokenPath)) {
     try {
       const raw = fs.readFileSync(tokenPath, 'utf8');
-      const tokens = JSON.parse(raw);
+      tokens = JSON.parse(raw);
+      console.log('[DriveUpload] Loaded OAuth tokens from file');
+    } catch (e) {
+      console.error('[DriveUpload] Failed reading token file:', e.message);
+    }
+  } else if (process.env.GOOGLE_DRIVE_OAUTH_TOKENS || process.env.GOOGLE_OAUTH_TOKENS) {
+    // Fallback: read tokens from environment variable (for Render/production)
+    try {
+      const tokensEnv = process.env.GOOGLE_DRIVE_OAUTH_TOKENS || process.env.GOOGLE_OAUTH_TOKENS;
+      tokens = JSON.parse(tokensEnv);
+      console.log('[DriveUpload] Loaded OAuth tokens from environment variable');
+    } catch (e) {
+      console.error('[DriveUpload] Failed parsing GOOGLE_DRIVE_OAUTH_TOKENS env var:', e.message);
+    }
+  }
+
+  if (GOOGLE_OAUTH_CLIENT_ID && GOOGLE_OAUTH_CLIENT_SECRET && tokens) {
+    try {
       const { OAuth2 } = google.auth;
       const oAuth2Client = new OAuth2(
         GOOGLE_OAUTH_CLIENT_ID,
@@ -66,7 +86,7 @@ export async function uploadVideoToDrive(localFilePath, originalName) {
   try {
     const drive = await getDrive();
     if (!drive) return null; // Not configured
-  console.log('[DriveUpload] Upload start:', originalName, '-> folder', process.env.GOOGLE_DRIVE_PARENT_FOLDER_ID, 'mode=', driveAuthMode);
+    console.log('[DriveUpload] Upload start:', originalName, '-> folder', process.env.GOOGLE_DRIVE_PARENT_FOLDER_ID, 'mode=', driveAuthMode);
     const fileMetadata = {
       name: originalName || path.basename(localFilePath),
       parents: [process.env.GOOGLE_DRIVE_PARENT_FOLDER_ID]
